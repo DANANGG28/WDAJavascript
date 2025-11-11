@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Tugas Harian Dinamis</title>
+    <!-- Memuat Tailwind CSS dari CDN untuk styling yang cepat dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    keyframes: {
+                        slideIn: {
+                            '0%': { opacity: '0', transform: 'translateX(-20px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' },
+                        },
+                        fadeOut: {
+                            '0%': { opacity: '1', transform: 'translateX(0)', height: 'auto', padding: '16px' },
+                            '100%': { opacity: '0', transform: 'translateX(30px)', height: '0', padding: '0', margin: '0' },
+                        },
+                        // Animasi saat tugas ditandai selesai
+                        complete: {
+                            '0%': { opacity: '1', transform: 'scale(1)' },
+                            '50%': { opacity: '0.8', transform: 'scale(1.02)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        }
+                    },
+                    animation: {
+                        slideIn: 'slideIn 0.4s ease-out',
+                        fadeOut: 'fadeOut 0.3s ease-in forwards',
+                        complete: 'complete 0.3s ease-in-out',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Mengatur font dan tinggi minimum body */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+            min-height: 100vh;
+        }
+        /* Class khusus untuk menghilangkan tampilan bullet default */
+        .task-name-span.completed {
+            text-decoration: line-through;
+            color: #9ca3af; /* gray-400 */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 flex items-center justify-center">
+
+    <div id="appContainer" class="w-full max-w-lg bg-white p-6 md:p-8 rounded-xl shadow-2xl border border-gray-100">
+        
+        <h2 class="text-3xl font-extrabold text-gray-800 mb-6 text-center">
+            ✅ Aplikasi Daftar Tugas Harian
+        </h2>
+
+        <!-- Input dan Tombol Tambah -->
+        <div class="flex space-x-3 mb-6">
+            <input type="text" id="produkInput" placeholder="Tambahkan tugas baru..." 
+                   class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition duration-200 shadow-inner text-gray-700">
+            <button id="tambahBtn" 
+                    class="bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-5 rounded-lg transition duration-200 transform hover:scale-105 shadow-md active:scale-95">
+                + Tugas
+            </button>
+        </div>
+
+        <!-- Daftar Tugas -->
+        <ul id="produkList" class="space-y-3">
+            <!-- Tugas-tugas akan dimuat di sini oleh JavaScript -->
+        </ul>
+        
+        <!-- Kotak pesan (untuk alert kustom) -->
+        <div id="messageBox" class="fixed bottom-5 right-5 z-50 transition-opacity duration-300 opacity-0 pointer-events-none">
+            <!-- Pesan akan dimuat di sini -->
+        </div>
+
+    </div>
+
+    <script>
+        // Global variable declaration as required by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        // Data array local (diubah dari 'produk' menjadi 'tasks')
+        let tasks = [
+            { id: Date.now() + 1, name: "Siapkan presentasi", added: Date.now(), completed: false },
+            { id: Date.now() + 2, name: "Beli bahan makanan", added: Date.now() + 1, completed: true },
+            { id: Date.now() + 3, name: "Belajar coding 30 menit", added: Date.now() + 2, completed: false }
+        ];
+
+        // DOM Elements
+        const list = document.getElementById("produkList");
+        const input = document.getElementById("produkInput");
+        const tombol = document.getElementById("tambahBtn");
+        const messageBox = document.getElementById("messageBox");
+
+        /**
+         * Menampilkan pesan kustom (pengganti alert())
+         * @param {string} message - Pesan yang akan ditampilkan.
+         * @param {string} type - Tipe pesan ('success' atau 'error').
+         */
+        function showMessage(message, type) {
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                info: 'bg-blue-500'
+            };
+
+            messageBox.innerHTML = `
+                <div class="p-4 rounded-lg text-white shadow-xl ${colors[type]}">
+                    ${message}
+                </div>
+            `;
+            messageBox.classList.remove('opacity-0', 'pointer-events-none');
+            messageBox.classList.add('opacity-100');
+
+            setTimeout(() => {
+                messageBox.classList.remove('opacity-100');
+                messageBox.classList.add('opacity-0', 'pointer-events-none');
+            }, 3000);
+        }
+
+        /**
+         * Mengubah status 'completed' pada tugas
+         * @param {number} id - ID tugas yang statusnya akan diubah.
+         * @param {HTMLElement} listItem - Elemen LI yang statusnya diubah
+         */
+        function toggleComplete(id, listItem) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                
+                // Tambahkan animasi saat status diubah
+                listItem.classList.add('animate-complete');
+                setTimeout(() => {
+                    listItem.classList.remove('animate-complete');
+                    tampilkanTugas(); // Render ulang untuk menerapkan styling completed
+                }, 300);
+
+                const message = task.completed ? `Tugas "${task.name}" selesai! 🎉` : `Tugas "${task.name}" dikembalikan ke aktif.`;
+                showMessage(message, 'info');
+            }  
+        }
+
+        /**
+         * Menghapus tugas dari daftar berdasarkan ID
+         * @param {number} id - ID tugas yang akan dihapus.
+         * @param {HTMLElement} listItem - Elemen LI yang akan dianimasikan
+         */
+        function hapusTugas(id, listItem) {
+            const taskName = tasks.find(t => t.id === id)?.name || "Tugas";
+            
+            // 1. Tambahkan animasi fade out
+            listItem.classList.add('animate-fadeOut');
+            
+            // 2. Hapus data setelah animasi selesai
+            setTimeout(() => {
+                const initialLength = tasks.length;
+                tasks = tasks.filter(t => t.id !== id);
+
+                if (tasks.length < initialLength) {
+                    listItem.remove(); // Hapus elemen dari DOM
+                    showMessage(`Tugas "${taskName}" berhasil dihapus.`, 'success');
+                }
+            }, 300); // Durasi animasi fadeOut
+        }
+
+        /**
+         * Menampilkan daftar tugas ke DOM
+         */
+        function tampilkanTugas() {
+            // Urutkan: tugas yang belum selesai di atas, berdasarkan waktu ditambahkan (terbaru di atas)
+            tasks.sort((a, b) => {
+                // Selesai (true) di bawah Tidak Selesai (false)
+                if (a.completed !== b.completed) {
+                    return a.completed ? 1 : -1; 
+                }
+                // Jika status sama, urutkan berdasarkan waktu ditambahkan (terbaru di atas)
+                return b.added - a.added;
+            });
+            
+            list.innerHTML = "";
+
+            tasks.forEach(task => {
+                const li = document.createElement("li");
+                
+                // Styling dasar
+                let baseClasses = "flex items-center justify-between p-4 rounded-lg shadow-sm hover:shadow-md transition duration-300 ease-in-out transform hover:scale-[1.01] animate-slideIn";
+                
+                // Styling kondisional untuk tugas yang selesai
+                if (task.completed) {
+                    baseClasses += " bg-green-100 border-l-4 border-green-500 opacity-80";
+                } else {
+                    baseClasses += " bg-white border-l-4 border-blue-500";
+                }
+
+                li.className = baseClasses;
+                li.id = `task-${task.id}`;
+
+                li.innerHTML = `
+                    <div class="flex items-center space-x-3 w-full">
+                        <!-- Checkbox -->
+                        <input type="checkbox" id="check-${task.id}" ${task.completed ? 'checked' : ''} 
+                               class="toggle-check w-5 h-5 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 cursor-pointer" data-id="${task.id}">
+
+                        <!-- Nama Tugas -->
+                        <span class="task-name-span text-lg font-medium text-gray-700 ${task.completed ? 'completed' : ''}">${task.name}</span>
+                    </div>
+
+                    <!-- Tombol Hapus -->
+                    <button class="hapus-btn text-red-500 hover:text-red-700 transition duration-200 p-1 rounded-full hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500" data-id="${task.id}">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                `;
+                
+                // Menambahkan listener untuk checkbox
+                li.querySelector('.toggle-check').addEventListener('change', (e) => {
+                    toggleComplete(task.id, li);
+                });
+
+                // Menambahkan listener untuk tombol hapus
+                li.querySelector('.hapus-btn').addEventListener('click', () => {
+                    hapusTugas(task.id, li);
+                });
+                
+                list.appendChild(li);
+            });
+        }
+
+        /**
+         * Logika untuk menambahkan tugas baru
+         */
+        function tambahTugas() {
+            const namaTugas = input.value.trim();
+            if (namaTugas === "") {
+                // Feedback visual error
+                input.classList.remove('border-gray-300', 'focus:border-green-500');
+                input.classList.add('border-red-500', 'focus:border-red-500');
+                showMessage("Nama tugas tidak boleh kosong.", 'error');
+                setTimeout(() => {
+                    input.classList.remove('border-red-500');
+                    input.classList.add('border-gray-300');
+                }, 1500);
+                return;
+            }
+
+            // Tambahkan tugas baru ke array
+            const newItem = {
+                id: Date.now(),
+                name: namaTugas,
+                added: Date.now(),
+                completed: false // Tugas baru pasti belum selesai
+            };
+            tasks.push(newItem);
+            
+            input.value = ""; // Bersihkan input
+            tampilkanTugas(); // Muat ulang daftar (item baru akan ada di paling atas dan memiliki animasi slideIn)
+            showMessage(`Tugas "${namaTugas}" berhasil ditambahkan!`, 'success');
+
+            // Kembalikan fokus styling input
+            input.classList.remove('border-red-500', 'focus:border-red-500');
+            input.classList.add('border-gray-300');
+        }
+
+        // --- Event Listeners ---
+
+        tombol.addEventListener("click", tambahTugas);
+        
+        // Memungkinkan Enter pada input
+        input.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") {
+                tombol.click(); // Panggil fungsi klik tombol tambah
+            }
+        });
+
+        // Tampilkan daftar awal
+        tampilkanTugas();
+
+    </script>
+</body>
+</html> 

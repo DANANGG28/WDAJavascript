@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <!-- Penting untuk tampilan responsif -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Produk</title>
+    <!-- Memuat Tailwind CSS untuk styling minimalis dan rapi -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        // Menggunakan font Inter untuk tampilan yang bersih
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Mengatur font dan background body */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<!-- Mengatur layout agar kotak daftar di tengah atas -->
+<body class="p-4 flex justify-center items-start pt-16">
+
+    <div class="w-full max-w-sm bg-white p-6 rounded-xl shadow-xl border border-gray-200">
+        
+        <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">
+            🛒 Daftar Produk
+        </h2>
+
+        <!-- Daftar Produk -->
+        <ul id="produkList" class="space-y-2 mb-4 list-disc list-inside text-gray-700">
+            <!-- Item produk dimuat di sini -->
+        </ul>
+        
+        <!-- Input dan Tombol Tambah -->
+        <div class="flex space-x-2">
+            <!-- FIX: Mengganti tanda kutip keriting menjadi tanda kutip lurus ("") -->
+            <input type="text" id="produkInput" placeholder="Tambah produk baru"
+                   class="flex-grow p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+            
+            <!-- FIX: Mengganti tanda kutip keriting menjadi tanda kutip lurus ("") -->
+            <button id="tambahBtn"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200 transform hover:scale-105 active:scale-95">
+                Tambah
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // FIX: Mengganti tanda kutip keriting menjadi tanda kutip lurus
+        let produk = ["Roti", "Susu", "Kopi"];
+
+        // DOM Elements
+        // FIX: Mengganti tanda kutip keriting menjadi tanda kutip lurus
+        const list = document.getElementById("produkList");
+        const input = document.getElementById("produkInput");
+        const tombol = document.getElementById("tambahBtn");
+
+        function tampilkanProduk() {
+            list.innerHTML = "";
+            produk.forEach(item => {
+                const li = document.createElement("li");
+                li.textContent = item;
+                // Menambahkan styling untuk list item agar lebih rapi
+                li.className = "p-1.5 bg-gray-50 rounded-md shadow-inner hover:bg-gray-100 transition duration-150"; 
+                list.appendChild(li);
+            });
+        }
+
+        tombol.addEventListener("click", function() {
+            // Menambahkan .trim() untuk membersihkan spasi berlebih
+            const baru = input.value.trim(); 
+            if (baru !== "") {
+                produk.push(baru);
+                input.value = "";
+                tampilkanProduk();
+            }
+        });
+
+        // Panggil fungsi untuk menampilkan daftar saat halaman dimuat
+        tampilkanProduk();
+    </script>
+</body>
+</html>
